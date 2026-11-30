@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Bring every yoink-labs repo up to the Yoink standard:
+#   1. .github/workflows/testflight.yml        (TestFlight caller; iOS app repos only)
+#   2. .agents/skills/yoink-labs/SKILL.md       (canonical shared skill)
+#   3. .agents/skills/{context,quality,test,ship,finalize,audit}  (dev-loop skills)
+#   4. .claude/skills -> ../.agents/skills      (or per-skill links if .claude/skills is a real folder)
+#   5. AGENTS.md Yoink paragraph + "Dev loop" block, CLAUDE.md -> @AGENTS.md
+#   6. Optional one-off per-repo fixes: $EXTRAS_DIR/<repo>.sh runs inside the clone.
+# Works only in throwaway clones under $TMPDIR, never in anyone's local checkout.
+# Default is a dry run. --apply opens one PR per repo (never pushes to main, never merges).
+#
+#   scripts/retrofit.sh                 # report drift for all repos
+#   scripts/retrofit.sh --apply         # open PRs
+#   scripts/retrofit.sh --apply split grain
+set -euo pipefail
+ORG=yoink-labs
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+CALLER="$HERE/caller/testflight.yml"
+SKILL="$HERE/skills/yoink-labs/SKILL.md"
+DEVLOOP="$HERE/devloop/repo/.agents/skills"
+DEVLOOP_SKILLS="context quality test ship finalize audit"
+NOT_APPS=" yoink-lab-web homebrew-tap .github ios-app-template "   # no TestFlight caller
+WEB=" yoink-lab-web "                                                # web dev-loop block
+SKIP=" homebrew-tap .github ios-app-template "                      # untouched
+BRANCH="${BRANCH:-yoink/standard-setup}"
+EXTRAS_DIR="${EXTRAS_DIR:-}"
+YOINK_PARA='This is a Yoink Labs repo. Before touching the backend, auth, email, analytics, payments, pricing, secrets, deploys, TestFlight or anything that could cost money, read [`.agents/skills/yoink-labs/SKILL.md`](.agents/skills/yoink-labs/SKILL.md). Pricing for this app is set in its brief/README; follow it without asking.'
+
+APPLY=0; [[ "${1:-}" == "--apply" ]] && { APPLY=1; shift; }
+REPOS=("$@")
+set +u
+if [[ ${#REPOS[@]} -eq 0 ]]; then   # bash 3.2 on macOS: no mapfile
+  while IFS= read -r n; do REPOS+=("$n"); done < <(gh repo list "$ORG" --limit 200 --no-archived --json name --jq '.[].name')
+fi
+
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+for r in "${REPOS[@]}"; do
+  [[ "$SKIP" == *" $r "* ]] && continue
+  d="$TMP/$r"
+  gh repo clone "$ORG/$r" "$d" -- --depth 1 -q
+  changes=()
+  is_app=1; [[ "$NOT_APPS" == *" $r "* ]] && is_app=0
+
+  if [[ $is_app == 1 ]] && ! cmp -s "$CALLER" "$d/.github/workflows/testflight.yml"; then
+    mkdir -p "$d/.github/workflows"; cp "$CALLER" "$d/.github/workflows/testflight.yml"; changes+=("TestFlight caller")
+  fi
+  if ! cmp -s "$SKILL" "$d/.agents/skills/yoink-labs/SKILL.md"; then
+    mkdir -p "$d/.agents/skills/yoink-labs"; cp "$SKILL" "$d/.agents/skills/yoink-labs/SKILL.md"; changes+=("yoink-labs skill")
+  fi
+  dl=0
+  for s in $DEVLOOP_SKILLS; do
+    if ! diff -rq "$DEVLOOP/$s" "$d/.agents/skills/$s" >/dev/null 2>&1; then
+      rm -rf "$d/.agents/skills/$s"; cp -R "$DEVLOOP/$s" "$d/.agents/skills/$s"; dl=1
+    fi
+  done
+  [[ $dl == 1 ]] && changes+=("dev-loop skills")
+
+  # .claude/skills
+  if [[ -L "$d/.claude/skills" ]]; then
+    :
+  elif [[ -d "$d/.claude/skills" ]]; then
+    # Real folder (e.g. Wanderer): keep its own skills, add per-skill links.
+    ln_added=0
+    for s in yoink-labs $DEVLOOP_SKILLS; do
+      if [[ ! -e "$d/.claude/skills/$s" ]]; then ln -s "../../.agents/skills/$s" "$d/.claude/skills/$s"; ln_added=1; fi
+    done
+    [[ $ln_added == 1 ]] && changes+=(".claude/skills links")
+  elif [[ ! -e "$d/.claude/skills" ]]; then
+    mkdir -p "$d/.claude"; ln -s ../.agents/skills "$d/.claude/skills"; changes+=(".claude/skills symlink")
+  fi
+
+  # AGENTS.md / CLAUDE.md
+  touch "$d/AGENTS.md"
+  if ! grep -qs 'skills/yoink-labs/SKILL.md' "$d/AGENTS.md"; then
+    if [[ -s "$d/AGENTS.md" ]]; then printf '\n%s\n' "$YOINK_PARA" >> "$d/AGENTS.md"
+    else printf '# Agent guide\n\n%s\n' "$YOINK_PARA" > "$d/AGENTS.md"; fi
+    changes+=("AGENTS.md Yoink pointer")
+  fi
+  if ! grep -qs '^## Dev loop' "$d/AGENTS.md"; then
+    block="$HERE/devloop/agents-md/ios-app.dev-loop.md"; [[ "$WEB" == *" $r "* ]] && block="$HERE/devloop/agents-md/web.dev-loop.md"
+    { echo; grep -v '^<!--' "$block"; } >> "$d/AGENTS.md"
+    changes+=("AGENTS.md dev-loop block")
+  fi
+  [[ -s "$d/CLAUDE.md" ]] || { echo "@AGENTS.md" > "$d/CLAUDE.md"; changes+=("CLAUDE.md"); }
+
+  if [[ -n "$EXTRAS_DIR" && -f "$EXTRAS_DIR/$r.sh" ]]; then
+    ( cd "$d" && bash "$EXTRAS_DIR/$r.sh" )
+    git -C "$d" status --porcelain | grep -q . && changes+=("$(head -1 "$EXTRAS_DIR/$r.sh" | sed 's/^# *//')")
+  fi
+
+  if ! git -C "$d" status --porcelain | grep -q .; then echo "OK      $r"; continue; fi
+  echo "DRIFT   $r: ${changes[*]}"
+  git -C "$d" status --short | sed 's/^/          /'
+  [[ $APPLY -eq 1 ]] || continue
+  ( cd "$d"
+    git checkout -q -b "$BRANCH"
+    git add -A
+    git commit -q -m "Yoink standard setup: ${changes[*]} [skip testflight]"
+    git push -q -u origin "$BRANCH"
+    body="Generated by \`yoink-labs/.github\` \`scripts/retrofit.sh\`.
+
+Changes: ${changes[*]}.
+
+- **TestFlight caller** (\`.github/workflows/testflight.yml\`): after merge, every push to \`main\` builds on the Mac Studio runner, sets the next build number (version unchanged), uploads to TestFlight and gives the build to Yoink Internal + Public Beta (TestFlight beta review only, never App Store review). Needs the yoink-labs org runner (label \`yoink-ios\`) to be online.
+- **Shared skill**: Pricing / monetization section (follow the app's brief, don't ask; StoreKit only for paid apps), TestFlight section, owner update.
+- **Dev-loop skills** (/context, /quality, /test, /ship, /finalize, /audit) + AGENTS.md block. /ship merges automatically when checks pass.
+
+No secrets in this PR. Not merged automatically."
+    gh pr create --repo "$ORG/$r" --base "$(git remote show origin | sed -n 's/.*HEAD branch: //p')" --head "$BRANCH" \
+      --title "Yoink standard setup: TestFlight pipeline, shared skill, dev-loop skills" --body "$body" \
+      || echo "  (PR create failed or already open)"
+  )
+done

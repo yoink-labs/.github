@@ -1,0 +1,26 @@
+name: Yoink TestFlight
+description: Archive, number, upload and distribute an iOS app to TestFlight (never App Store review).
+inputs:
+  scheme:
+    required: false
+    default: ""
+  external:
+    required: false
+    default: "true"
+  internal_group:
+    required: false
+    default: "Yoink Internal"
+  external_group:
+    required: false
+    default: "Public Beta"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        YOINK_SCHEME: ${{ inputs.scheme }}
+        YOINK_EXTERNAL: ${{ inputs.external }}
+        YOINK_INTERNAL_GROUP: ${{ inputs.internal_group }}
+        YOINK_EXTERNAL_GROUP: ${{ inputs.external_group }}
+        YOINK_ACTION_DIR: ${{ github.action_path }}
+      run: bash "$YOINK_ACTION_DIR/testflight.sh"
