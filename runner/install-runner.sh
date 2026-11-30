@@ -22,6 +22,11 @@ fi
 ./config.sh --unattended --replace --url "https://github.com/$ORG" \
   --token "$(gh api -X POST "orgs/$ORG/actions/runners/registration-token" --jq .token)" \
   --name "$NAME" --labels yoink-ios --work "$WORK"
-./svc.sh install && ./svc.sh start
+./svc.sh install
+# The stock plist sets SessionCreate=true, which starts the runner in a fresh
+# security session where the login keychain is locked; codesign then fails with
+# errSecInternalComponent. Run it in arul's normal login session instead.
+plutil -replace SessionCreate -bool false "$HOME/Library/LaunchAgents/actions.runner.$ORG.$NAME.plist"
+./svc.sh start
 mkdir -p "$HOME/.yoink-ci" && chmod 700 "$HOME/.yoink-ci"
 echo "Runner installed. Next: create ~/.yoink-ci/asc.env from asc.env.example (chmod 600)."
