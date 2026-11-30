@@ -39,6 +39,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+      # SENTRY_DSN, if any, is read on the runner by testflight.sh from
+      # ~/.yoink-ci/sentry/<bundle-id>.dsn (no GitHub secrets; missing file is a no-op).
       - uses: yoink-labs/.github/actions/testflight@main
         with:
           scheme: ${{ inputs.scheme }}

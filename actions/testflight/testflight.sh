@@ -78,12 +78,42 @@ WORK="${RUNNER_TEMP:-/tmp}/yoink-tf-$$"; mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
       -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+
+# Optional Sentry DSN from a runner-local file, never from GitHub secrets and
+# never printed (including under `set -x` or Actions debug). Missing file is a
+# no-op so apps without a DSN (or without Sentry wired yet) keep building.
+# Path: ~/.yoink-ci/sentry/<bundle-id>.dsn (override with YOINK_SENTRY_DSN_FILE).
+_yoink_sentry_archive() {
+  # $@ is extra xcodebuild build settings (e.g. SENTRY_DSN=...). Caller must
+  # have already disabled xtrace if a secret is on the argument list.
+  xcodebuild archive "${CONTAINER[@]}" -scheme "$SCHEME" -configuration Release \
+    -sdk iphoneos -destination 'generic/platform=iOS' \
+    -archivePath "$WORK/App.xcarchive" -derivedDataPath "$WORK/dd" "${AUTH[@]}" \
+    DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" \
+    "$@" \
+    -quiet
+}
+
 log "Archiving"
-xcodebuild archive "${CONTAINER[@]}" -scheme "$SCHEME" -configuration Release \
-  -sdk iphoneos -destination 'generic/platform=iOS' \
-  -archivePath "$WORK/App.xcarchive" -derivedDataPath "$WORK/dd" "${AUTH[@]}" \
-  DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD" \
-  -quiet
+_SENTRY_FILE="${YOINK_SENTRY_DSN_FILE:-$HOME/.yoink-ci/sentry/${BUNDLE_ID}.dsn}"
+_XTRACE_ON=0
+case "$-" in *x*) _XTRACE_ON=1; set +x ;; esac
+_SENTRY_DSN=""
+if [[ -r "$_SENTRY_FILE" ]]; then
+  _SENTRY_DSN="$(tr -d '[:space:]' < "$_SENTRY_FILE" || true)"
+fi
+if [[ "$_SENTRY_DSN" == https://* ]]; then
+  _yoink_sentry_archive "SENTRY_DSN=${_SENTRY_DSN}"
+  unset _SENTRY_DSN _SENTRY_FILE
+  [[ "$_XTRACE_ON" == 1 ]] && set -x
+  log "Archive includes SENTRY_DSN from the runner-local file"
+else
+  unset _SENTRY_DSN _SENTRY_FILE
+  [[ "$_XTRACE_ON" == 1 ]] && set -x
+  log "No runner-local SENTRY_DSN for this bundle id; archive uses the committed setting (empty = SDK off)"
+  _yoink_sentry_archive
+fi
+unset _XTRACE_ON
 
 PLIST="$(find "$WORK/App.xcarchive/Products/Applications" -maxdepth 2 -name Info.plist | head -1)"
 GOT_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
