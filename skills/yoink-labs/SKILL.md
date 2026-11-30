@@ -68,7 +68,7 @@ CPU-per-request limit is exceeded (see yoink-lab-web `docs/MIGRATION.md`).
 | Background jobs | Cloudflare Queues | per app |
 | Sign-in | Clerk, shared app "Yoink Labs" (`app_3Lt7t81PyHTTMtIsxbptC675uqs`), production instance `ins_3Lt7xKsnFA9BxgJD0u433Ub0RLZ`, frontend API `https://clerk.yoinklabs.dev` | one Yoink Labs account per person across every app |
 | Transactional email | Resend, domain `yoinklabs.dev` verified | |
-| Errors | Sentry org `yoink-labs` (free Developer plan) | one project per app, errors only |
+| Errors | Sentry org `yoink-labs` (free Developer plan, 5k errors/month) | one project per app, errors and crashes only; see Sentry below |
 | Product analytics | PostHog org "Yoink Labs" (free) | one project per app; no autocapture/replay, no cookies |
 | In-app purchases | StoreKit 2 (RevenueCat only if a paid app's brief asks for it) | **only for apps whose brief says paid**, plus existing tip jars. See Pricing |
 | Code, CI | GitHub org `yoink-labs` (Free plan); GitHub Actions. iOS TestFlight builds run on the Mac Studio self-hosted runner | see TestFlight below |
@@ -96,7 +96,8 @@ covers it.
 4. **Authorization is server code.** D1 has no row-level security; the Worker
    is the security boundary. Browsers and apps never talk to D1 directly.
 5. **Sentry project and PostHog project** per app, created when the app is
-   ready for them; both stay off when their key/DSN is empty.
+   ready for them; both stay off when their key/DSN is empty. For iOS Sentry
+   (free-tier rules, where the DSN lives, no GitHub secrets) see Sentry below.
 6. **Email** through Resend from a sender on `yoinklabs.dev`. yoinklabs.dev
    has no inbox; replies and internal notifications go to
    `operations@undrift.dev`.
@@ -157,6 +158,34 @@ Per-app secret names (different value per app, never copied between apps):
 - iOS: push to `main` makes a TestFlight build automatically (next section).
   Xcode Cloud is not used; leave it off so builds don't double up.
 
+## Sentry (iOS crash reporting)
+
+Sentry org `yoink-labs` is on the **free Developer plan** (5k errors/month).
+One project per app. Use it for **errors and crashes only**. The SDK stays
+off when `SENTRY_DSN` is empty, and must also stay off in Debug builds and
+the Simulator even if a DSN is present — only Release device / TestFlight
+builds should start it. Do not enable tracing, profiling, session replay,
+screenshots, view hierarchy or PII (`sendDefaultPii = false`,
+`tracesSampleRate = 0`, modest `maxBreadcrumbs`, hang tracking off unless a
+brief says otherwise). Set `environment` to `testflight` until there is an
+App Store build, and `release` from the bundle version + build number.
+
+The DSN is per-app and **never** goes in git, chat, logs or GitHub secrets
+(the org is on GitHub Free; TestFlight credentials live on the Mac Studio
+runner only):
+
+- **ADE project secret** `SENTRY_DSN`, for local Release-on-device builds.
+  Write it to gitignored `Config/Local.local.xcconfig`. xcconfig treats `//`
+  as a comment, so write
+  `SENTRY_DSN = https:/$()/<key>@<host>/<project>`.
+- **TestFlight:** `~/.yoink-ci/sentry/<bundle-id>.dsn` on the runner
+  (dir 700, file 600). `actions/testflight/testflight.sh` passes it to
+  `xcodebuild archive` when the file exists; a missing file is a no-op.
+  Do not add a GitHub Actions org or repo secret named `SENTRY_DSN`.
+
+The pipeline already uploads dSYMs to App Store Connect (`uploadSymbols`).
+Do not add `sentry-cli` or a `SENTRY_AUTH_TOKEN` unless a later brief asks.
+
 ## TestFlight (iOS builds)
 
 **Push to `main` = a new TestFlight build.** No buttons, no Xcode Cloud, no
@@ -209,7 +238,11 @@ Credentials (never in git, chat or GitHub secrets):
   `~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8`. Its key id and issuer
   id are in `~/.yoink-ci/asc.env` (mode 600). Check it with `ls`, never `cat`.
   The yoink-labs org is on GitHub Free, where org secrets don't reach private
-  repos, so the design uses no GitHub secrets.
+  repos, so the design uses no GitHub secrets (including `SENTRY_DSN`).
+- Optional Sentry DSN for a TestFlight archive: the pipeline reads
+  `~/.yoink-ci/sentry/<bundle-id>.dsn` on the runner (dir 700, file 600) and
+  passes it to `xcodebuild archive`. If the file is missing, the build still
+  succeeds and the SDK stays off. The value is never printed. See Sentry below.
 - Signing is Xcode automatic signing with that key
   (`-allowProvisioningUpdates`). No certificates or profiles are committed.
 - The key is `QUC787P3AH` ("Yoink ADE Admin", Admin) with issuer
