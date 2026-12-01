@@ -148,7 +148,7 @@ echo "buildId=$BUILD_ID"
 NOTES="$WORK/notes.txt"
 { echo "Build $MARKETING ($BUILD) from ${GITHUB_SHA:0:7}"; echo; git log -1 --pretty=%B | head -c 3500; } > "$NOTES"
 $ASC ensure-groups "$APP_ID" "$YOINK_INTERNAL_GROUP" "$YOINK_EXTERNAL_GROUP"
-SUBMIT_EXTERNAL=0; [[ "${YOINK_EXTERNAL:-true}" == "true" ]] && SUBMIT_EXTERNAL=1
+SUBMIT_EXTERNAL=0; [[ "${YOINK_EXTERNAL:-false}" == "true" ]] && SUBMIT_EXTERNAL=1
 # distribute: internal always; external + TestFlight (beta) review when enabled.
 # Exit 10 = uploaded and internal OK, but the external step needs a human (warning, not failure).
 set +e

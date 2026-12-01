@@ -1,6 +1,8 @@
 # Reusable workflow: every yoink-labs iOS repo calls this on push to main.
 # It archives the app, gives it the next build number, uploads it to
-# TestFlight and hands it to the internal and external tester groups.
+# TestFlight and hands it to the internal tester group (Yoink Internal).
+# It does not add the build to Public Beta or submit TestFlight beta review
+# unless the caller sets external: true (only when arul asks).
 # It never submits anything for App Store (production) review.
 name: iOS TestFlight (shared)
 
@@ -12,9 +14,9 @@ on:
         type: string
         default: ""
       external:
-        description: "Also send the build to the external group (needs TestFlight beta review)."
+        description: "Also send the build to Public Beta (needs TestFlight beta review). Default false; set true only when arul asks."
         type: boolean
-        default: true
+        default: false
       internal_group:
         type: string
         default: "Yoink Internal"

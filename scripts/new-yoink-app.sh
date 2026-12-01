@@ -45,7 +45,8 @@ else
 Repo ready at $DEST. ONE manual step left (Apple has no API for it):
   App Store Connect -> Apps -> + -> New App -> iOS, name "$NAME", bundle id $BUNDLE, SKU $SLUG.
 Then run:  $0 --review-info-only $BUNDLE "$NAME"
-(Tester groups are created automatically on the first build; external builds also need
-the Beta App Review contact info, which that command fills.)
+(Tester groups are created automatically on the first build. Public Beta /
+external TestFlight is off unless arul asks; that also needs the Beta App
+Review contact info, which that command fills.)
 MSG
 fi

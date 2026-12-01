@@ -1,4 +1,5 @@
-# Push to main = new TestFlight build (internal + external testers).
+# Push to main = new internal TestFlight build (Yoink Internal only).
+# Public Beta / external review only when arul asks (pass external: true).
 # Setup lives in yoink-labs/.github. Put "[skip testflight]" in a commit
 # message to skip one push. Nothing here is a secret.
 name: TestFlight

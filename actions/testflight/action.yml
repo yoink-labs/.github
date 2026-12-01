@@ -1,12 +1,12 @@
 name: Yoink TestFlight
-description: Archive, number, upload and distribute an iOS app to TestFlight (never App Store review).
+description: Archive, number, upload and distribute an iOS app to TestFlight (internal by default; never App Store review).
 inputs:
   scheme:
     required: false
     default: ""
   external:
     required: false
-    default: "true"
+    default: "false"
   internal_group:
     required: false
     default: "Yoink Internal"

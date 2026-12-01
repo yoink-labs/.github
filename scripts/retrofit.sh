@@ -101,7 +101,7 @@ for r in "${REPOS[@]}"; do
 
 Changes: ${changes[*]}.
 
-- **TestFlight caller** (\`.github/workflows/testflight.yml\`): after merge, every push to \`main\` builds on the Mac Studio runner, sets the next build number (version unchanged), uploads to TestFlight and gives the build to Yoink Internal + Public Beta (TestFlight beta review only, never App Store review). Needs the yoink-labs org runner (label \`yoink-ios\`) to be online.
+- **TestFlight caller** (\`.github/workflows/testflight.yml\`): after merge, every push to \`main\` builds on the Mac Studio runner, sets the next build number (version unchanged), uploads to TestFlight and gives the build to Yoink Internal only (no Public Beta / TestFlight beta review unless arul asks; never App Store review). Needs the yoink-labs org runner (label \`yoink-ios\`) to be online.
 - **Shared skill**: Pricing / monetization section (follow the app's brief, don't ask; StoreKit only for paid apps), TestFlight section, owner update.
 - **Dev-loop skills** (/context, /quality, /test, /ship, /finalize, /audit) + AGENTS.md block. /ship merges automatically when checks pass.
 
