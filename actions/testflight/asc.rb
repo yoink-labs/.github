@@ -11,6 +11,12 @@ require 'openssl'
 require 'base64'
 require 'uri'
 
+# macOS /usr/bin/ruby follows the process locale. The self-hosted runner
+# often has none (US-ASCII), so What's New text with an em dash or other
+# non-ASCII crashes in JSON.generate. Force UTF-8 for all file and JSON IO.
+Encoding.default_external = Encoding::UTF_8
+Encoding.default_internal = Encoding::UTF_8
+
 API = 'https://api.appstoreconnect.apple.com'.freeze
 
 class AscError < StandardError
@@ -114,7 +120,7 @@ def ensure_groups(app, internal, external)
 end
 
 def set_notes(build, file)
-  text = File.read(file)[0, 4000]
+  text = File.read(file).dup.force_encoding('UTF-8').scrub[0, 4000]
   locs = req(:get, "/v1/builds/#{build}/betaBuildLocalizations")['data']
   en = locs.find { |l| l.dig('attributes', 'locale') == 'en-US' }
   if en
