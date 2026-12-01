@@ -3,7 +3,8 @@
 Shared CI for Yoink Labs. iOS repos call `.github/workflows/ios-testflight.yml`
 from `.github/workflows/testflight.yml` (copy: `caller/testflight.yml`):
 push to `main` → archive on the Mac Studio runner → next build number → TestFlight
-→ "Yoink Internal" + "Public Beta" (TestFlight beta review only, never App Store review).
+→ "Yoink Internal" only. Public Beta / TestFlight beta review only when arul asks.
+Never App Store (production) review.
 
 - Runner config lives only on the Mac Studio: `~/.yoink-ci/asc.env` + the `.p8` in
   `~/.appstoreconnect/private_keys/`. No GitHub secrets.

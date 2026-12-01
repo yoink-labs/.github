@@ -1,6 +1,6 @@
 ---
 name: yoink-labs
-description: What Yoink Labs is and how every Yoink Labs app plugs into the shared stack (Cloudflare Workers/D1/R2/KV/Queues, the shared Clerk app, Resend, Sentry, PostHog), how each app is priced (free unless its brief says paid), and how iOS builds ship (push to main = TestFlight). Read before adding a backend, auth, email, analytics, payments, pricing, secrets, a deploy, a TestFlight build, or anything that costs money.
+description: What Yoink Labs is and how every Yoink Labs app plugs into the shared stack (Cloudflare Workers/D1/R2/KV/Queues, the shared Clerk app, Resend, Sentry, PostHog), how each app is priced (free unless its brief says paid), and how iOS builds ship (push to main = internal TestFlight). Read before adding a backend, auth, email, analytics, payments, pricing, secrets, a deploy, a TestFlight build, or anything that costs money.
 ---
 
 # Yoink Labs
@@ -155,7 +155,7 @@ Per-app secret names (different value per app, never copied between apps):
 - D1 schema changes are numbered SQL files in the app's `migrations/`,
   applied with `wrangler d1 migrations apply <db> --remote` before the deploy
   that needs them.
-- iOS: push to `main` makes a TestFlight build automatically (next section).
+- iOS: push to `main` makes an internal TestFlight build automatically (next section).
   Xcode Cloud is not used; leave it off so builds don't double up.
 
 ## Sentry (iOS crash reporting)
@@ -188,8 +188,10 @@ Do not add `sentry-cli` or a `SENTRY_AUTH_TOKEN` unless a later brief asks.
 
 ## TestFlight (iOS builds)
 
-**Push to `main` = a new TestFlight build.** No buttons, no Xcode Cloud, no
-manual build-number bumps.
+**Push to `main` = a new internal TestFlight build (Yoink Internal only).**
+No buttons, no Xcode Cloud, no manual build-number bumps. Public Beta /
+external TestFlight is off unless arul asks. App Store releases are only
+manual submissions.
 
 How it works:
 
@@ -206,30 +208,37 @@ How it works:
   never bump `CURRENT_PROJECT_VERSION` by hand and never expect CI to push a
   commit.
 - **Version:** `MARKETING_VERSION` in `project.yml` is never changed by CI.
-  Change it by hand only when you want a new version. A new version means a
-  full TestFlight beta review for external testers (often about a day). Builds
-  of a version Apple has already approved usually don't need a full review,
-  but Apple doesn't promise that.
-- After upload and processing, the build goes to **Yoink Internal** (internal,
-  every build, available right away) and **Public Beta** (external). For the
-  external group, the pipeline submits the build for **TestFlight beta review**,
-  which is not App Store review. Missing groups are created automatically.
-  "What to Test" is filled from the commit message.
+  Change it by hand only when arul asks for a new version. A new version
+  matters for TestFlight beta review only if a build is sent to Public Beta
+  (often about a day). Builds of a version Apple has already approved usually
+  don't need a full review, but Apple doesn't promise that. The default
+  pipeline does not send builds to Public Beta.
+- After upload and processing, the build goes to **Yoink Internal** (internal
+  testers, every build, available right away). It does **not** go to
+  **Public Beta**, and the pipeline does **not** submit it for TestFlight
+  beta review, unless arul asks. Missing internal groups are created
+  automatically. "What to Test" is filled from the commit message when an
+  external build is requested.
 - The pipeline never submits anything for App Store (production) review.
-  Don't add that.
-- The external step only warns and doesn't fail the job when Apple refuses
-  it. Common reasons: another build of the same version is still waiting for
-  beta review (only one can be in review at a time), the limit of 6 beta-review
-  submissions per 24 hours was hit, or the app's Beta App Review contact info
-  is missing. Internal testers still get the build.
+  App Store releases are only manual submissions. Don't add automatic App
+  Store review to the pipeline.
+- If an external / Public Beta step is explicitly requested and Apple refuses
+  it, that step only warns and doesn't fail the job. Common reasons: another
+  build of the same version is still waiting for beta review (only one can be
+  in review at a time), the limit of 6 beta-review submissions per 24 hours
+  was hit, or the app's Beta App Review contact info is missing. Internal
+  testers still get the build.
 
 Controls:
 
 - `[skip testflight]` in the commit message skips that push. Changes that
   only touch docs, `web/`, `worker/`, `cli/`, `.agents/` or `*.md` don't build.
 - **Actions → TestFlight → Run workflow** builds on demand.
-- Optional inputs in the caller (`with:`): `scheme`, `external: false`,
+- Optional inputs in the caller (`with:`): `scheme`, `external: true`,
   `internal_group`, `external_group`. Leave them unset unless you have to.
+  Default is internal-only (`external: false`). Set `external: true` only
+  when arul asks to send a build to Public Beta (which also submits
+  TestFlight beta review, not App Store review).
 
 Credentials (never in git, chat or GitHub secrets):
 

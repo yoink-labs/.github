@@ -18,10 +18,12 @@ Every lane follows the same loop. Each stage is a skill in `.agents/skills/`
 **"Run the dev loop"** means: invoke `/quality`, then `/test`, then `/ship`,
 in order, without stopping unless there is a real blocker.
 
-**Merging to `main` ships to TestFlight.** The Yoink TestFlight workflow bumps
-only the build number, keeps `MARKETING_VERSION`, uploads, and hands the build
-to the internal and external groups. Never change `MARKETING_VERSION` or the
-build number in a lane, and never submit for App Store review.
+**Merging to `main` ships an internal TestFlight build.** The Yoink TestFlight
+workflow bumps only the build number, keeps `MARKETING_VERSION`, uploads, and
+hands the build to Yoink Internal only. Do not add the build to Public Beta or
+submit TestFlight beta review unless arul asks. Never change
+`MARKETING_VERSION` or the build number in a lane, and never submit for App
+Store review. App Store releases are manual submissions only.
 
 Utilities: `/audit` (hunt bugs in what you just did), `/finalize` (full local
 CI before a push).

@@ -4,8 +4,8 @@ description: >-
   Autonomous PR-to-merge loop for a Yoink Labs lane. Adopts the early PR that
   /quality opened, polls CI and any review bots, fixes failures and verified
   comments in one batched push per iteration, rebases only on a real conflict,
-  and merges into main. Merging ships: iOS apps get a new TestFlight build
-  (build number only, internal + external groups); web and Worker deploy
+  and merges into main. Merging ships: iOS apps get a new internal TestFlight
+  build (build number only, Yoink Internal); web and Worker deploy
   through Workers Builds. Cap of 5 iterations plus one CI-only force-finalize.
   Run /quality and /test first.
 ---
@@ -38,8 +38,9 @@ Shared procedures (state file, poll, harvest, push rule, proof):
   quality result at all, → stop with `blocked` and state the decision needed.
   Unknown is not empty.
 - No `MARKETING_VERSION` change on the branch unless the user asked for one in
-  this lane. If there is one, stop with `blocked`: a new marketing version
-  starts a new external TestFlight beta review, and that is arul's call.
+  this lane. If there is one, stop with `blocked`: do not bump
+  `MARKETING_VERSION` unless arul asked. App Store releases are manual
+  submissions, and Public Beta / external TestFlight is only when arul asks.
 
 ## The loop
 
@@ -104,11 +105,12 @@ then merge on green.
   If there is none, the push may only have touched skipped paths (docs, `web/`,
   `worker/`, `cli/`, `.agents/`, `*.md`) or used `[skip testflight]`: say so.
   Report the run link and, when it has finished, the build number from the run
-  summary ("TestFlight: <version> (<build>)") and whether both the internal and
-  external groups got it (an external-step warning means internal only). If
-  `.github/workflows/testflight.yml` does not exist, say "merged; this repo has
-  no TestFlight caller yet (run yoink-labs/.github scripts/retrofit.sh)".
-  Never submit for App Store review.
+  summary ("TestFlight: <version> (<build>)") and whether Yoink Internal got
+  it. Do not add the build to Public Beta or submit TestFlight beta review
+  unless arul asked. If `.github/workflows/testflight.yml` does not exist, say
+  "merged; this repo has no TestFlight caller yet (run yoink-labs/.github
+  scripts/retrofit.sh)". Never submit for App Store review. App Store releases
+  are manual submissions only.
 - **Web / Worker:** find the Workers Builds check on the merge commit
   (`gh api "repos/{owner}/{repo}/commits/<sha>/check-runs"`) and report its
   result. Never deploy by hand.
